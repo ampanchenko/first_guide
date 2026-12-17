@@ -656,6 +656,7 @@
 
   /* photo */
   .fg-entry__photo {
+    padding: 0; appearance: none; display: block;
     background: #ffffff;
     border: 1px solid var(--rule);
     width: 100%;
@@ -675,65 +676,47 @@
   }
   .fg-entry:hover .fg-entry__photo img { transform: scale(1.04); }
 
-  /* lightbox */
-  .fg-lightbox {
-    position: fixed;
-    inset: 0;
-    background: rgba(20, 18, 14, 0.92);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 99999;
-    padding: clamp(20px, 4vw, 48px);
-    cursor: zoom-out;
-    animation: fg-lightbox-fade 0.18s ease;
-  }
-  @keyframes fg-lightbox-fade { from { opacity: 0; } to { opacity: 1; } }
-  .fg-lightbox__img {
-    max-width: 100%;
-    max-height: 100%;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-    background: #ffffff;
-    border-radius: 2px;
-    padding: 24px;
-    box-shadow: 0 8px 40px rgba(0,0,0,0.4);
-    cursor: default;
-  }
-  .fg-lightbox__close {
-    position: absolute;
-    top: clamp(16px, 3vw, 32px);
-    right: clamp(16px, 3vw, 32px);
-    width: 44px;
-    height: 44px;
-    border: none;
-    background: rgba(255,255,255,0.12);
-    color: #ffffff;
-    border-radius: 50%;
-    font-size: 24px;
-    line-height: 1;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: "Montserrat", sans-serif;
-    font-weight: 300;
-    transition: background 0.15s ease;
-  }
-  .fg-lightbox__close:hover { background: rgba(255,255,255,0.22); }
-  .fg-lightbox__caption {
-    position: absolute;
-    bottom: clamp(20px, 3vw, 32px);
-    left: 50%;
-    transform: translateX(-50%);
-    color: rgba(255,255,255,0.75);
-    font-family: "Montserrat", sans-serif;
-    font-size: 13px;
-    text-align: center;
-    max-width: 80vw;
-    pointer-events: none;
-  }
+/* Wine photos — styles outside .fg-ratings also work in the parent page. */
+dialog.fg-lightbox {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; color: white; background: rgba(18,16,14,.95);
+  box-sizing: border-box; overflow: hidden; overscroll-behavior: contain;
+  font: 500 14px/1.35 Montserrat, Arial, sans-serif;
+}
+dialog.fg-lightbox[open] {
+  display: grid; grid-template-rows: minmax(0,1fr) auto;
+  padding: max(10px,env(safe-area-inset-top)) 0 max(10px,env(safe-area-inset-bottom));
+}
+dialog.fg-lightbox::backdrop { background: transparent; }
+.fg-lightbox__view {
+  min-height: 0; overflow: auto; overscroll-behavior: contain;
+  cursor: zoom-out; scrollbar-width: thin; touch-action: manipulation;
+}
+.fg-lightbox .fg-lightbox__img {
+  height: 100%; width: auto; max-width: 100%; max-height: none;
+  box-sizing: border-box; padding: 6px 12px; margin: auto;
+  display: block; object-fit: contain; background: white; cursor: zoom-in;
+}
+.fg-lightbox__view.is-zoomed .fg-lightbox__img {
+  max-width: none; height: min(215%, 300vw); cursor: zoom-out;
+}
+.fg-lightbox__caption {
+  text-align: center; padding: 10px 12px 0; margin: 0;
+  max-width: 900px; justify-self: center; color: #fff;
+}
+.fg-lightbox__tools {
+  position: absolute; top: max(12px,env(safe-area-inset-top));
+  right: max(12px,env(safe-area-inset-right)); display: grid; gap: 8px;
+}
+.fg-lightbox__tools button {
+  display: grid; place-items: center; width: 44px; height: 44px;
+  padding: 0; border-radius: 50%; color: white; background: #312e2b;
+  border: 1px solid #ffffff59; cursor: pointer; touch-action: manipulation;
+}
+.fg-lightbox__tools button:hover { background: #514d48; }
+.fg-lightbox__tools button:focus-visible { outline: 2px solid #e6c699; outline-offset: 2px; }
+@media (max-width: 500px) { .fg-lightbox__caption { font-size: 13px; } }
 
   /* main info */
   .fg-entry__body {
@@ -948,7 +931,6 @@
       aspect-ratio: auto;
       align-self: stretch;
       margin-top: 18px;
-      cursor: default;
     }
     .fg-entry__photo img { padding: 18px; }
     .fg-entry:hover .fg-entry__photo img { transform: none; }
@@ -1954,75 +1936,95 @@
       });
     });
 
-    listEl.querySelectorAll(".fg-entry__photo").forEach(el => {
+    listEl.querySelectorAll("button.fg-entry__photo").forEach(el => {
       el.addEventListener("click", () => {
-        // On mobile (≤880px) photo is not clickable — skip lightbox
-        if (window.matchMedia("(max-width: 880px)").matches) return;
         const img = el.querySelector("img");
-        if (!img || !img.src) return;
-        const card = el.closest(".fg-entry");
-        const titleEl = card ? card.querySelector(".fg-entry__title") : null;
-        const caption = titleEl ? titleEl.textContent.trim() : "";
-        openLightbox(img.src, img.alt || caption, caption);
+        const src = img.src;
+        const full = src.includes("/img/sparkling-12-26/")
+          ? src.replace("/img/sparkling-12-26/", "/img/sparkling-12-26/full/") : "";
+        const caption = img.alt;
+        const host = window.__fgViewport && window.__fgViewport.photoHost;
+        if (host) {
+          window.parent.postMessage({type: "fg-ratings-photo", src, full, caption}, host);
+        } else {
+          showWinePhoto(src, full, caption);
+        }
       });
     });
   }
 
-  function openLightbox(src, alt, caption) {
-    const lb = document.createElement("div");
-    lb.className = "fg-lightbox";
-    lb.setAttribute("role", "dialog");
-    lb.setAttribute("aria-modal", "true");
-    lb.setAttribute("aria-label", caption || "Фото вина");
-    lb.innerHTML =
-      '<button type="button" class="fg-lightbox__close" aria-label="Закрыть">\u00d7</button>' +
-      '<img class="fg-lightbox__img" src="' + escapeHtml(src) + '" alt="' + escapeHtml(alt || "") + '" />' +
-      (caption ? '<div class="fg-lightbox__caption">' + escapeHtml(caption) + '</div>' : '');
-
-    // When embedded in an iframe, position the lightbox to overlap exactly the
-    // visible portion of the iframe. The parent page sends viewport info via
-    // postMessage; we use it to position absolutely within document scroll space
-    // (position:fixed inside an iframe would be relative to the iframe's own
-    // scrollable area, not the user's actual viewport).
-    const isEmbedded = window.parent !== window;
-    const vp = window.__fgViewport;
-    if (isEmbedded && vp && typeof vp.top === "number") {
-      lb.style.position = "absolute";
-      lb.style.top = vp.top + "px";
-      lb.style.left = "0";
-      lb.style.right = "auto";
-      lb.style.bottom = "auto";
-      lb.style.width = "100%";
-      lb.style.height = vp.height + "px";
+  function showWinePhoto(src, full, caption) {
+    if (document.querySelector("dialog.fg-lightbox")) return;
+    const box = document.createElement("dialog");
+    box.className = "fg-lightbox";
+    box.setAttribute("aria-label", caption || "Фото вина");
+    box.innerHTML =
+      '<div class="fg-lightbox__view"><img class="fg-lightbox__img" draggable="false"></div>' +
+      '<div class="fg-lightbox__caption"></div>' +
+      '<div class="fg-lightbox__tools">' +
+        '<button type="button" class="fg-lightbox__close" aria-label="Закрыть" title="Закрыть">' +
+          '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 5L19 19 M19 5L5 19"/></svg></button>' +
+        '<button type="button" class="fg-lightbox__zoom" aria-pressed="false">' +
+          '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15L22 22 M6 10H14"/><path class="fg-plus" d="M10 6V14"/></svg></button>' +
+      '</div>';
+    const view = box.querySelector(".fg-lightbox__view");
+    const img = view.querySelector("img");
+    const zoom = box.querySelector(".fg-lightbox__zoom");
+    const close = box.querySelector(".fg-lightbox__close");
+    const previousFocus = document.activeElement;
+    const html = document.documentElement;
+    const oldOverflow = html.style.overflow;
+    const oldBodyOverflow = document.body.style.overflow;
+    let enlarged = false;
+    function centerLabel() {
+      if (!enlarged) return;
+      view.scrollLeft = (view.scrollWidth - view.clientWidth) / 2;
+      view.scrollTop = img.offsetHeight * 0.79 - view.clientHeight / 2;
     }
-
-    document.body.appendChild(lb);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    function close() {
-      lb.remove();
-      document.body.style.overflow = prevOverflow;
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("message", onViewportUpdate);
+    function setZoom(on) {
+      enlarged = on;
+      view.classList.toggle("is-zoomed", on);
+      zoom.setAttribute("aria-pressed", String(on));
+      zoom.title = on ? "Показать бутылку целиком" : "Увеличить этикетку";
+      zoom.setAttribute("aria-label", zoom.title);
+      zoom.querySelector(".fg-plus").style.display = on ? "none" : "";
+      if (on) centerLabel();
+      else view.scrollTo(0, 0);
     }
-    function onKey(e) { if (e.key === "Escape") close(); }
-    function onViewportUpdate(e) {
-      // While lightbox is open and user scrolls in parent, follow them
-      if (!e.data || e.data.type !== "fg-ratings-viewport") return;
-      if (typeof e.data.top !== "number") return;
-      lb.style.top = e.data.top + "px";
-      lb.style.height = e.data.height + "px";
+    box.querySelector(".fg-lightbox__caption").textContent = caption;
+    img.alt = caption;
+    img.onload = centerLabel;
+    img.src = src;
+    if (full && full !== src) {
+      const detail = new Image();
+      detail.onload = function() { if (box.open) img.src = full; };
+      detail.src = full;
     }
-    lb.addEventListener("click", close);
-    lb.querySelector(".fg-lightbox__img").addEventListener("click", e => e.stopPropagation());
-    lb.querySelector(".fg-lightbox__close").addEventListener("click", e => {
-      e.stopPropagation();
-      close();
-    });
-    document.addEventListener("keydown", onKey);
-    if (isEmbedded) {
-      window.addEventListener("message", onViewportUpdate);
+    box.addEventListener("close", function() {
+      document.body.style.overflow = oldBodyOverflow;
+      html.style.overflow = oldOverflow;
+      window.removeEventListener("resize", centerLabel);
+      box.remove();
+      if (previousFocus && previousFocus.isConnected) previousFocus.focus({preventScroll:true});
+    }, {once:true});
+    close.onclick = () => box.close();
+    zoom.onclick = () => setZoom(!enlarged);
+    img.onclick = () => setZoom(!enlarged);
+    box.onclick = e => { if (e.target === view || e.target === box) box.close(); };
+    window.addEventListener("resize", centerLabel);
+    setZoom(false);
+    document.body.appendChild(box);
+    html.style.overflow = document.body.style.overflow = "hidden";
+    box.showModal();
+    // In a legacy embed the viewer lives inside a tall, non-scrolling frame.
+    if (window.parent !== window && window.__fgViewport) {
+      function fitFrame() {
+        box.style.top = window.__fgViewport.top + "px";
+        box.style.height = window.__fgViewport.height + "px";
+      }
+      fitFrame();
+      window.addEventListener("message", fitFrame);
+      box.addEventListener("close", () => window.removeEventListener("message", fitFrame), {once:true});
     }
   }
 
@@ -2062,7 +2064,7 @@
           <div class="fg-entry__rank">${rankHtml}${rankContext}</div>
           <h3 class="fg-entry__title">${escapeHtml(w.title)}</h3>
         </header>
-        <div class="fg-entry__photo">${photoHtml}</div>
+        ${photoHtml ? `<button type="button" class="fg-entry__photo" aria-label="Увеличить фото — ${escapeHtml(w.title)}">${photoHtml}</button>` : ""}
         <div class="fg-entry__body">
           <div class="fg-entry__tags">${tags.join("")}</div>
           <div class="fg-entry__meta">
@@ -2281,7 +2283,9 @@
     if (!e.data) return;
     if (e.data.type === "fg-ratings-viewport") {
       if (typeof e.data.top !== "number" || typeof e.data.height !== "number") return;
-      window.__fgViewport = { top: e.data.top, height: e.data.height };
+      if (e.source !== window.parent) return;
+      const photoHost = e.data.photoViewer && /^https:\/\/(www\.)?firstguide\.ru$/.test(e.origin) ? e.origin : null;
+      window.__fgViewport = {top: e.data.top, height: e.data.height, photoHost};
     } else if (e.data.type === "fg-ratings-init-hash") {
       // Parent sends its current hash so we can sync to it on first load
       // (allows shared/bookmarked URLs like /w_ratings#chardonnay-03-2026)
